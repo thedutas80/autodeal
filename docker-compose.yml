@@ -1,0 +1,59 @@
+services:
+  app:
+    build:
+      context: ./docker/php
+      dockerfile: Dockerfile
+    container_name: autocar-app
+    restart: unless-stopped
+    working_dir: /var/www
+    volumes:
+      - .:/var/www
+      - ./docker/php/local.ini:/usr/local/etc/php/conf.d/local.ini
+    networks:
+      - autocar-network
+    depends_on:
+      - mysql
+
+  webserver:
+    image: nginx:alpine
+    container_name: autocar-webserver
+    restart: unless-stopped
+    ports:
+      - "8000:80"
+    volumes:
+      - .:/var/www
+      - ./docker/nginx/default.conf:/etc/nginx/conf.d/default.conf
+    networks:
+      - autocar-network
+    depends_on:
+      - app
+
+  mysql:
+    image: mysql:8.0
+    container_name: autocar-mysql
+    restart: unless-stopped
+    command:
+      --sort-buffer-size=4194304
+      --max-allowed-packet=64M
+      --innodb-buffer-pool-size=256M
+    environment:
+      MYSQL_DATABASE: ${DB_DATABASE:-autocar}
+      MYSQL_ROOT_PASSWORD: ${DB_PASSWORD:-root}
+      MYSQL_PASSWORD: ${DB_PASSWORD:-root}
+      MYSQL_USER: ${DB_USERNAME:-autocar}
+      SERVICE_TAGS: dev
+      SERVICE_NAME: mysql
+    ports:
+      - "3306:3306"
+    volumes:
+      - autocar-mysql-data:/var/lib/mysql
+    networks:
+      - autocar-network
+
+networks:
+  autocar-network:
+    driver: bridge
+
+volumes:
+  autocar-mysql-data:
+    driver: local
